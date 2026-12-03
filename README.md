@@ -2,7 +2,7 @@
 
 An Oracle database for an indoor sports centre, built for COMP 3610 (Database Systems) at Thompson Rivers University. It stores customers, membership plans, memberships, sports, courts, equipment, bookings, equipment rentals and payments.
 
-The database enforces part of the business logic itself. Triggers calculate court fees (with membership discounts), rental fees and membership end dates, and they reject bookings on courts under maintenance. A function works out what a booking still owes, a procedure cancels a booking and refunds its payments, and six views answer the manager's report questions.
+The database enforces part of the business logic itself. Triggers calculate court fees (with membership discounts), rental fees and membership end dates, and they reject bookings on courts under maintenance. Two functions work out what a booking, or a customer across all their bookings, still owes. Two procedures cancel a booking and refund its payments, and mark finished bookings Completed. Six views answer the manager's report questions.
 
 Built by Argo Dhali, Michael Ezeobidi, Fayokunmi Olowomakan and David Pelemo.
 
@@ -13,7 +13,7 @@ Built by Argo Dhali, Michael Ezeobidi, Fayokunmi Olowomakan and David Pelemo.
 - [x] Part 2: child tables
 - [x] Part 3: indexes
 - [x] Part 4: row-level triggers (rules 2, 3, 4, 6)
-- [x] Part 5: function and procedure
+- [x] Part 5: functions, procedures and cursors
 - [x] Part 6: sample data
 - [x] Part 7: report views
 
@@ -23,7 +23,7 @@ What each part builds and how it was tested is in [ROADMAP.md](ROADMAP.md). The 
 
 ![ER diagram](docs/er-diagram.png)
 
-10 tables, 7 indexes, 4 triggers, 1 function, 1 procedure and 6 report views.
+10 tables, 7 indexes, 4 triggers, 2 functions, 2 procedures and 6 report views.
 
 ## How to run
 
@@ -34,8 +34,8 @@ What each part builds and how it was tested is in [ROADMAP.md](ROADMAP.md). The 
    @install.sql
    ```
 
-   It drops everything, then builds the tables, indexes, triggers, function and procedure, loads the sample data and creates the views. You can run it again at any time to start over.
-3. Run the tests in order, `tests/t01_parent_tables.sql` to `tests/t07_views.sql`. Each one ends with `ROLLBACK` (or only reads data), so the sample data is still there afterwards. Compare the output with [docs/test-results.md](docs/test-results.md).
+   It drops everything, then builds the tables, indexes, triggers, functions and procedures, loads the sample data and creates the views. You can run it again at any time to start over.
+3. Run the tests in order, `tests/t01_parent_tables.sql` to `tests/t07_views.sql` (`t05b` comes after `t05`). Each one ends with `ROLLBACK` (or only reads data), so the sample data is still there afterwards. Compare the output with [docs/test-results.md](docs/test-results.md).
 
 ## Files
 
@@ -49,7 +49,8 @@ sql/
   03_indexes.sql                  7 indexes: foreign keys and report columns
   04_triggers_row.sql             4 triggers: membership end date, rental fee,
                                   closed courts, court fee with discount
-  05_function_procedure.sql       booking_balance (function), cancel_booking (procedure)
+  05_function_procedure.sql       booking_balance and customer_balance (functions),
+                                  cancel_booking and complete_past_bookings (procedures)
   06_sample_data.sql              made-up customers, bookings, rentals and payments
   07_views.sql                    6 report views (vw_sport_popularity, vw_peak_hours,
                                   vw_top_customers, vw_monthly_revenue,
@@ -61,6 +62,8 @@ tests/
   t03_indexes.sql                 index list and an EXPLAIN PLAN (read-only)
   t04_row_triggers.sql            fee, end date and closed-court triggers
   t05_function_procedure.sql      booking_balance and cancel_booking
+  t05b_cursors.sql                customer_balance, complete_past_bookings and the
+                                  sequences behind the IDENTITY columns
   t06_sample_data.sql             row counts and hand-checked fees (read-only)
   t07_views.sql                   each report view (read-only)
 

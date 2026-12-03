@@ -1,5 +1,6 @@
 -- 05_function_procedure.sql
--- One function and one procedure for the booking system.
+-- Two functions and two procedures for the booking system.
+-- The second function and second procedure each use a cursor.
 --
 -- Function vs procedure:
 --   A FUNCTION returns a value, so it can be used inside a SELECT,
@@ -11,6 +12,12 @@
 --   -20007  booking is already cancelled
 --   -20008  a completed booking can't be cancelled
 --   -20009  booking not found
+--
+-- What's in this file:
+--   booking_balance        FUNCTION   money one booking still owes
+--   cancel_booking         PROCEDURE  cancel a booking and refund its payments
+--   customer_balance       FUNCTION   money one customer owes in total  (explicit cursor)
+--   complete_past_bookings PROCEDURE  mark finished bookings Completed  (cursor FOR loop)
 
 ------------------------------------------------------------------------
 -- FUNCTION booking_balance
@@ -101,5 +108,85 @@ EXCEPTION
     WHEN NO_DATA_FOUND THEN
         RAISE_APPLICATION_ERROR(-20009, 'Booking ' || p_booking_id || ' does not exist.');
 END cancel_booking;
+/
+SHOW ERRORS
+
+------------------------------------------------------------------------
+-- FUNCTION customer_balance                              (CURSOR 1)
+-- How much one customer owes across all their bookings: the front desk
+-- checks this before taking a new booking.
+--
+-- Uses an EXPLICIT cursor, written out step by step:
+--   CURSOR ... IS SELECT   declare the query
+--   OPEN                   run it
+--   FETCH ... INTO         read one row at a time into a variable
+--   %NOTFOUND              TRUE once there are no rows left
+--   CLOSE                  release it
+-- For each booking it calls booking_balance, so the two functions always agree.
+-- Returns 0 for a customer with no bookings, or one who doesn't exist.
+------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION customer_balance (
+    p_customer_id  IN customer.customer_id%TYPE
+) RETURN NUMBER
+IS
+    CURSOR c_bookings IS
+        SELECT booking_id
+        FROM   booking
+        WHERE  customer_id     = p_customer_id
+        AND    booking_status <> 'Cancelled';
+
+    v_booking_id  booking.booking_id%TYPE;
+    v_total       NUMBER := 0;
+BEGIN
+    OPEN c_bookings;
+    LOOP
+        FETCH c_bookings INTO v_booking_id;
+        EXIT WHEN c_bookings%NOTFOUND;
+        v_total := v_total + booking_balance(v_booking_id);
+    END LOOP;
+    CLOSE c_bookings;
+
+    RETURN v_total;
+END customer_balance;
+/
+SHOW ERRORS
+
+------------------------------------------------------------------------
+-- PROCEDURE complete_past_bookings                       (CURSOR 2)
+-- End-of-day housekeeping: every Confirmed booking whose end time has
+-- passed is marked Completed, and each one is printed.
+--
+-- Uses a cursor FOR loop, the short form: Oracle opens the cursor,
+-- fetches each row into r and closes it automatically.
+-- Cancelled bookings are left alone. Changing the status fires none of
+-- the Part 4 triggers, because they only watch courts, times and quantities.
+-- The procedure does not COMMIT: the caller decides when to save.
+------------------------------------------------------------------------
+CREATE OR REPLACE PROCEDURE complete_past_bookings
+IS
+    CURSOR c_finished IS
+        SELECT b.booking_id,
+               c.first_name || ' ' || c.last_name  AS customer_name,
+               b.start_time
+        FROM   booking b
+        JOIN   customer c ON c.customer_id = b.customer_id
+        WHERE  b.booking_status = 'Confirmed'
+        AND    b.end_time       < SYSDATE
+        ORDER  BY b.start_time;
+
+    v_count  NUMBER := 0;
+BEGIN
+    FOR r IN c_finished LOOP
+        UPDATE booking
+        SET    booking_status = 'Completed'
+        WHERE  booking_id     = r.booking_id;
+
+        DBMS_OUTPUT.PUT_LINE('Booking ' || r.booking_id || ' (' || r.customer_name || ', '
+                             || TO_CHAR(r.start_time, 'YYYY-MM-DD HH24:MI') || ') marked Completed.');
+        v_count := v_count + 1;
+    END LOOP;
+
+    DBMS_OUTPUT.PUT_LINE(v_count || ' booking(s) marked Completed.');
+END complete_past_bookings;
 /
 SHOW ERRORS

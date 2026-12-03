@@ -6,8 +6,8 @@ This file splits the build of the Indoor Sports Facility Booking System into eig
 
 This file now describes what was actually built. Four things changed along the way:
 
-- **Part 5 is a function and a procedure.** The original Part 5 was compound triggers for rule 1 (no double booking) and rule 5 (equipment stock). Those were not built. Part 5 became `booking_balance` (function) and `cancel_booking` (procedure) instead, in `sql/05_function_procedure.sql`.
-- **Files 06 and 07 were renumbered.** `05_triggers_compound.sql` no longer exists, so 05 is now the function and procedure and the sample data and views stay at 06 and 07. Tests are numbered to match the parts: `t01` to `t07`.
+- **Part 5 is functions, procedures and cursors.** The original Part 5 was compound triggers for rule 1 (no double booking) and rule 5 (equipment stock). Those were not built. Part 5 became two functions and two procedures instead, in `sql/05_function_procedure.sql`.
+- **Files 06 and 07 were renumbered.** `05_triggers_compound.sql` no longer exists, so 05 is now the functions and procedures and the sample data and views stay at 06 and 07. Tests are numbered to match the parts: `t01` to `t07`, plus `t05b` for the cursors.
 - **The court availability query was skipped.** Part 7 has the six views only, and there is no `queries/` folder.
 - **Parts 8 and 9 were removed.** The plan ended with a separate break-it test script (Part 8) and a final rebuild-and-finish step (Part 9). Instead, each part has its own test, and the results are recorded in `docs/test-results.md` as the parts are built.
 
@@ -43,7 +43,7 @@ If a test fails, fix it before you commit. A commit should always leave the repo
 | 7 | sql/06_sample_data.sql | Part 6 |
 | 8 | sql/07_views.sql | Part 7 |
 
-Tests live in `tests/` and run separately, after `install.sql`, in order `t01` to `t07`. Each test script ends with `ROLLBACK` or only reads data, so testing never leaves extra rows behind. Since Part 6, `install.sql` loads sample data, so the tests that insert rows (t01, t02, t04, t05) first delete every row and let the final `ROLLBACK` bring the sample data back.
+Tests live in `tests/` and run separately, after `install.sql`, in order `t01` to `t07` (`t05b` after `t05`). Each test script ends with `ROLLBACK` or only reads data, so testing never leaves extra rows behind. Since Part 6, `install.sql` loads sample data, so the tests that insert rows (t01, t02, t04, t05) first delete every row and let the final `ROLLBACK` bring the sample data back.
 
 ## Part 0: Tools and repository
 
@@ -117,21 +117,25 @@ Done when: a new membership gets end_date = start_date plus the plan length; ren
 
 Commit: `Add row-level triggers for fees, membership end dates and closed courts`
 
-## Part 5: Function and procedure
+## Part 5: Functions, procedures and cursors
 
-Files: `sql/05_function_procedure.sql`, `tests/t05_function_procedure.sql`
+Files: `sql/05_function_procedure.sql`, `tests/t05_function_procedure.sql`, `tests/t05b_cursors.sql`
 
 - `booking_balance(booking_id)` (function): court fee plus rental fees minus Paid payments. Pending and Refunded payments don't count. Returns NULL for a booking that doesn't exist.
 - `cancel_booking(booking_id)` (procedure): sets the booking to Cancelled, marks its payments Refunded and prints how many were refunded. It raises ORA-20007 if the booking is already cancelled, ORA-20008 if it is completed, and ORA-20009 if it doesn't exist.
+- `customer_balance(customer_id)` (function, explicit cursor): adds up `booking_balance` over the customer's bookings that aren't cancelled. Returns 0 for a customer with no bookings or one who doesn't exist.
+- `complete_past_bookings` (procedure, cursor FOR loop): marks every Confirmed booking whose end time has passed as Completed and prints each one. It doesn't COMMIT; the caller decides.
 
 You learn:
 - The difference between a function (returns a value, usable inside a SELECT) and a procedure (does something, called on its own with `EXEC` or from a PL/SQL block)
 - Parameters, `%TYPE`, and `DBMS_OUTPUT` with `SET SERVEROUTPUT ON`
 - Raising your own errors for bad input instead of failing silently
+- Explicit cursors (`OPEN`, `FETCH ... INTO`, `%NOTFOUND`, `CLOSE`) and the shorter cursor FOR loop, which opens, fetches and closes for you
+- The sequences Oracle creates behind IDENTITY columns (`user_tab_identity_cols`)
 
-Done when: a booking with fee 80, rentals 10, a Paid 50 and a Pending 20 has a balance of 40, and 20 once the Pending payment is Paid; cancelling it sets it to Cancelled with both payments Refunded and a balance of 0; cancelling it again fails with ORA-20007; cancelling booking 999999 fails with ORA-20009.
+Done when: a booking with fee 80, rentals 10, a Paid 50 and a Pending 20 has a balance of 40, and 20 once the Pending payment is Paid; cancelling it sets it to Cancelled with both payments Refunded and a balance of 0; cancelling it again fails with ORA-20007; cancelling booking 999999 fails with ORA-20009. With the sample data loaded, `customer_balance` gives 125.5 for Noah (64 + 61.5) and agrees with `vw_booking_balance` for every customer; `complete_past_bookings` marks the finished Confirmed bookings Completed, and a second run marks none; `user_tab_identity_cols` lists 8 sequences.
 
-Commit: `Add booking_balance function and cancel_booking procedure`
+Commit: `Add booking_balance function and cancel_booking procedure`, then `Add customer_balance and complete_past_bookings with cursors`
 
 Not built: the original Part 5, compound triggers for rule 1 (no double booking) and rule 5 (equipment stock). Both need a trigger that reads the table it is changing, which a row-level trigger can't do (ORA-04091, table is mutating). They are future work.
 

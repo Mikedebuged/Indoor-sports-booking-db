@@ -11,7 +11,7 @@ A test **passes** when a valid row is accepted and a bad row is rejected with
 the expected error. An error is the good outcome for a bad row: it means the
 database protected itself.
 
-**Summary:** 7 test scripts, 59 checks, 0 failures.
+**Summary:** 8 test scripts, 67 checks: 66 passed, 0 failures, 1 not recorded yet (t05b check 8).
 
 ---
 
@@ -84,6 +84,27 @@ database protected itself.
 | 5 | Check after cancelling | Status Cancelled, balance 0, both payments Refunded | Cancelled, 0, Refunded ×2 | ✅ |
 | 6 | Cancel the same booking again | ORA-20007 | ORA-20007 "Booking 1 is already cancelled." | ✅ |
 | 7 | Cancel a booking that doesn't exist | ORA-20009 | ORA-20009 "Booking 999999 does not exist." | ✅ |
+
+## t05b — Cursors and sequences (Part 5)
+
+Tests `customer_balance` (function, explicit cursor), `complete_past_bookings`
+(procedure, cursor FOR loop) and the sequences behind the IDENTITY columns.
+Run with the sample data loaded; ends with `ROLLBACK`.
+
+| # | What we tried | Expected | Actual | Pass |
+|---|---|---|---|---|
+| 1 | `customer_balance` for three customers checked by hand: Ethan (one booking owing 125), Noah (64 + 61.5), Daniel (one booking owing 45) | 125, 125.5, 45 | 125, 125.5, 45 | ✅ |
+| 2 | Same totals from adding up `vw_booking_balance` per customer | Same 12 totals as the function | Identical: Priya 135.75 highest, Aisha and Lucas 0 | ✅ |
+| 3 | `customer_balance` for a customer who doesn't exist | 0 | 0 | ✅ |
+| 4 | Confirmed bookings that have already ended (run on 2026-12-03) | The ones `complete_past_bookings` should pick up | Bookings 30 (2026-12-02) and 31 (2026-12-03) | ✅ |
+| 5 | Run `complete_past_bookings` | One line per booking, then the count | "Booking 30 (Priya Sandhu, 2026-12-02 18:00) marked Completed.", "Booking 31 (Maya Chen, 2026-12-03 17:00) marked Completed.", "2 booking(s) marked Completed." | ✅ |
+| 6 | Confirmed bookings that have ended, after the run | 0 | 0 | ✅ |
+| 7 | Run `complete_past_bookings` again | Nothing to do | "0 booking(s) marked Completed." | ✅ |
+| 8 | Sequences behind the IDENTITY columns (`user_tab_identity_cols`) | 8 rows: every table except court_sport and equipment_rental | *Not recorded yet: the saved output stops after BOOKING, COURT, CUSTOMER, EQUIPMENT* | |
+
+> Checks 4 and 5 depend on the date the test is run: only bookings that have
+> ended by then are picked up. The 12 customer totals add up to 841.25, the
+> same as the 17 per-booking balances in t06 check 9.
 
 ## t06 — Sample data (Part 6)
 
