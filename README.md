@@ -7,10 +7,10 @@ Built for COMP 3610 (Database Systems) at Thompson Rivers University by Argo Dha
 ## Progress
 
 - [x] Part 0: tools and repository
-- [ ] Part 1: parent tables and drop script
-- [ ] Part 2: child tables
-- [ ] Part 3: indexes
-- [ ] Part 4: row-level triggers (rules 2, 3, 4, 6)
+- [x] Part 1: parent tables and drop script
+- [x] Part 2: child tables
+- [x] Part 3: indexes
+- [x] Part 4: row-level triggers (rules 2, 3, 4, 6)
 - [ ] Part 5: compound triggers (rules 1, 5)
 - [ ] Part 6: sample data
 - [ ] Part 7: report views
