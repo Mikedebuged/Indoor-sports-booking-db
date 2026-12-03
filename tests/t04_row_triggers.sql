@@ -4,6 +4,22 @@
 -- the triggers fill them.
 
 ------------------------------------------------------------------------
+-- Start from empty tables, so the sample data doesn't clash with the
+-- test rows. Children first, because of the foreign keys.
+-- The ROLLBACK at the end of this file brings the sample data back.
+------------------------------------------------------------------------
+DELETE FROM payment;
+DELETE FROM equipment_rental;
+DELETE FROM booking;
+DELETE FROM court_sport;
+DELETE FROM membership;
+DELETE FROM equipment;
+DELETE FROM court;
+DELETE FROM sport;
+DELETE FROM customer;
+DELETE FROM membership_plan;
+
+------------------------------------------------------------------------
 -- Set up
 ------------------------------------------------------------------------
 INSERT INTO membership_plan (plan_name, duration_months, fee, discount_percent)

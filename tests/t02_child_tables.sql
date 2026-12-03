@@ -5,6 +5,22 @@
 -- Part 4 triggers calculate them. Ends with ROLLBACK.
 
 ------------------------------------------------------------------------
+-- Start from empty tables, so the sample data doesn't clash with the
+-- test rows. Children first, because of the foreign keys.
+-- The ROLLBACK at the end of this file brings the sample data back.
+------------------------------------------------------------------------
+DELETE FROM payment;
+DELETE FROM equipment_rental;
+DELETE FROM booking;
+DELETE FROM court_sport;
+DELETE FROM membership;
+DELETE FROM equipment;
+DELETE FROM court;
+DELETE FROM sport;
+DELETE FROM customer;
+DELETE FROM membership_plan;
+
+------------------------------------------------------------------------
 -- Set up parent rows
 ------------------------------------------------------------------------
 INSERT INTO customer (first_name, last_name, email, phone)
@@ -75,7 +91,8 @@ VALUES ((SELECT customer_id FROM customer WHERE email = 'argo@test.com'),
 -- Deleting a court that is in use: ORA-02292 (child record found)
 DELETE FROM court WHERE court_name = 'Court A';
 
--- End time before start time: ORA-02290 (CK_BOOKING_TIMES)
+-- End time before start time: ORA-02290 (CK_BOOKING_TIMES, or CK_BOOKING_FEE because
+-- since Part 4 the trigger works out a negative fee for it; either name is a pass)
 INSERT INTO booking (customer_id, court_id, sport_id, start_time, end_time, court_fee)
 VALUES ((SELECT customer_id FROM customer WHERE email = 'argo@test.com'),
         (SELECT court_id FROM court WHERE court_name = 'Court A'),
@@ -108,9 +125,10 @@ VALUES ((SELECT MAX(booking_id) FROM booking),
         1, 5);
 
 -- Membership that ends before it starts: ORA-02290 (CK_MEMBERSHIP_DATES)
-INSERT INTO membership (customer_id, plan_id, start_date, end_date)
-VALUES ((SELECT customer_id FROM customer WHERE email = 'argo@test.com'),
-        (SELECT plan_id FROM membership_plan WHERE plan_name = 'Gold'),
-        DATE '2026-12-01', DATE '2026-11-01');
+-- Since Part 4 the trigger sets end_date on INSERT, so this is now tested
+-- with an UPDATE, which the trigger doesn't touch.
+UPDATE membership
+SET    end_date = DATE '2026-11-01'
+WHERE  customer_id = (SELECT customer_id FROM customer WHERE email = 'argo@test.com');
 
 ROLLBACK;

@@ -1,8 +1,10 @@
 # Indoor Sports Facility Booking System
 
-An Oracle database for an indoor sports centre. It stores customers, memberships, sports, courts, bookings, equipment rentals and payments. The database enforces the booking rules itself: it rejects double bookings, bookings on courts under maintenance and rentals beyond the stock on hand, and it calculates court and rental fees, including membership discounts.
+An Oracle database for an indoor sports centre, built for COMP 3610 (Database Systems) at Thompson Rivers University. It stores customers, membership plans, memberships, sports, courts, equipment, bookings, equipment rentals and payments.
 
-Built for COMP 3610 (Database Systems) at Thompson Rivers University by Argo Dhali, Michael Ezeobidi, Fayokunmi Olowomakan and David Pelemo.
+The database enforces part of the business logic itself. Triggers calculate court fees (with membership discounts), rental fees and membership end dates, and they reject bookings on courts under maintenance. A function works out what a booking still owes, a procedure cancels a booking and refunds its payments, and six views answer the manager's report questions.
+
+Built by Argo Dhali, Michael Ezeobidi, Fayokunmi Olowomakan and David Pelemo.
 
 ## Progress
 
@@ -11,34 +13,68 @@ Built for COMP 3610 (Database Systems) at Thompson Rivers University by Argo Dha
 - [x] Part 2: child tables
 - [x] Part 3: indexes
 - [x] Part 4: row-level triggers (rules 2, 3, 4, 6)
-- [ ] Part 5: compound triggers (rules 1, 5)
-- [ ] Part 6: sample data
-- [ ] Part 7: report views
-- [ ] Part 8: break-it tests
-- [ ] Part 9: one-step rebuild and finish
+- [x] Part 5: function and procedure
+- [x] Part 6: sample data
+- [x] Part 7: report views
 
-What each part builds and how to test it is in [ROADMAP.md](ROADMAP.md).
+What each part builds and how it was tested is in [ROADMAP.md](ROADMAP.md). The recorded test results are in [docs/test-results.md](docs/test-results.md).
 
 ## Design
 
 ![ER diagram](docs/er-diagram.png)
 
-Ten tables, six trigger rules, seven indexes, six report views and a court availability query.
+10 tables, 7 indexes, 4 triggers, 1 function, 1 procedure and 6 report views.
 
 ## How to run
 
-Connect to an empty Oracle schema (12c or later) and run:
+1. Sign in to [FreeSQL](https://freesql.com), click **Connect**, and add a connection with those details in VS Code (Oracle SQL Developer extension).
+2. Open this folder in VS Code and run `install.sql` on that connection:
+
+   ```
+   @install.sql
+   ```
+
+   It drops everything, then builds the tables, indexes, triggers, function and procedure, loads the sample data and creates the views. You can run it again at any time to start over.
+3. Run the tests in order, `tests/t01_parent_tables.sql` to `tests/t07_views.sql`. Each one ends with `ROLLBACK` (or only reads data), so the sample data is still there afterwards. Compare the output with [docs/test-results.md](docs/test-results.md).
+
+## Files
 
 ```
-@install.sql
+install.sql                       runs every script in sql/ in order
+
+sql/
+  00_drop_all.sql                 drops every table (safe on an empty schema)
+  01_parent_tables.sql            Membership_Plan, Customer, Sport, Court, Equipment
+  02_child_tables.sql             Membership, Court_Sport, Booking, Equipment_Rental, Payment
+  03_indexes.sql                  7 indexes: foreign keys and report columns
+  04_triggers_row.sql             4 triggers: membership end date, rental fee,
+                                  closed courts, court fee with discount
+  05_function_procedure.sql       booking_balance (function), cancel_booking (procedure)
+  06_sample_data.sql              made-up customers, bookings, rentals and payments
+  07_views.sql                    6 report views (vw_sport_popularity, vw_peak_hours,
+                                  vw_top_customers, vw_monthly_revenue,
+                                  vw_equipment_demand, vw_booking_balance)
+
+tests/
+  t01_parent_tables.sql           constraints on the parent tables
+  t02_child_tables.sql            foreign keys, composite keys, virtual columns
+  t03_indexes.sql                 index list and an EXPLAIN PLAN (read-only)
+  t04_row_triggers.sql            fee, end date and closed-court triggers
+  t05_function_procedure.sql      booking_balance and cancel_booking
+  t06_sample_data.sql             row counts and hand-checked fees (read-only)
+  t07_views.sql                   each report view (read-only)
+
+docs/
+  er-diagram.png                  ER diagram
+  test-results.md                 every check: what we tried, expected and actual result
 ```
 
-## Repository layout
+## What was left out
 
-```
-install.sql   runs every script in sql/ in order
-sql/          tables, indexes, triggers, sample data and views
-tests/        test scripts; each one ends with ROLLBACK
-queries/      queries that take inputs, such as court availability
-docs/         ER diagram and recorded test results
-```
+Three items from the mid-term report were not built:
+
+- **No double booking (rule 1).** The database doesn't stop two bookings on the same court at overlapping times.
+- **Equipment stock (rule 5).** Rentals aren't checked against the quantity the centre owns.
+- **Court availability query.** There's no query to list the courts free at a given date, time and sport.
+
+Rules 1 and 5 need a trigger that reads the table it is changing, which Oracle blocks in a row-level trigger (ORA-04091, "table is mutating"). Doing it properly needs a compound trigger, so these are left as future work.

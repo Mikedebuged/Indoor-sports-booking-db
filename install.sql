@@ -8,3 +8,6 @@
 @@sql/02_child_tables.sql
 @@sql/03_indexes.sql
 @@sql/04_triggers_row.sql
+@@sql/05_function_procedure.sql
+@@sql/06_sample_data.sql
+@@sql/07_views.sql

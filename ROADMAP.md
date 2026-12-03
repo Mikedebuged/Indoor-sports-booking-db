@@ -1,6 +1,17 @@
 # Build roadmap
 
-This file splits the build of the Indoor Sports Facility Booking System into ten parts (0 to 9). Each part adds a few files, has a test you can run, and ends with one commit. The design comes from our mid-term report: its tables, constraints, assumptions, trigger rules 1 to 6, indexes and planned views. If this file and the report ever disagree, the report wins.
+This file splits the build of the Indoor Sports Facility Booking System into eight parts (0 to 7). Each part adds a few files, has a test you can run, and ends with one commit. The design comes from our mid-term report: its tables, constraints, assumptions, trigger rules 1 to 6, indexes and planned views. If this file and the report ever disagree, the report wins.
+
+## Changes from the original plan
+
+This file now describes what was actually built. Four things changed along the way:
+
+- **Part 5 is a function and a procedure.** The original Part 5 was compound triggers for rule 1 (no double booking) and rule 5 (equipment stock). Those were not built. Part 5 became `booking_balance` (function) and `cancel_booking` (procedure) instead, in `sql/05_function_procedure.sql`.
+- **Files 06 and 07 were renumbered.** `05_triggers_compound.sql` no longer exists, so 05 is now the function and procedure and the sample data and views stay at 06 and 07. Tests are numbered to match the parts: `t01` to `t07`.
+- **The court availability query was skipped.** Part 7 has the six views only, and there is no `queries/` folder.
+- **Parts 8 and 9 were removed.** The plan ended with a separate break-it test script (Part 8) and a final rebuild-and-finish step (Part 9). Instead, each part has its own test, and the results are recorded in `docs/test-results.md` as the parts are built.
+
+Rules 1 and 5 and the availability query are listed as future work in the README and in `docs/test-results.md`.
 
 ## How every part ends
 
@@ -28,11 +39,11 @@ If a test fails, fix it before you commit. A commit should always leave the repo
 | 3 | sql/02_child_tables.sql | Part 2 |
 | 4 | sql/03_indexes.sql | Part 3 |
 | 5 | sql/04_triggers_row.sql | Part 4 |
-| 6 | sql/05_triggers_compound.sql | Part 5 |
+| 6 | sql/05_function_procedure.sql | Part 5 |
 | 7 | sql/06_sample_data.sql | Part 6 |
 | 8 | sql/07_views.sql | Part 7 |
 
-Tests live in `tests/` and run separately, after `install.sql`. Each test script ends with `ROLLBACK`, so testing never leaves extra rows behind.
+Tests live in `tests/` and run separately, after `install.sql`, in order `t01` to `t07`. Each test script ends with `ROLLBACK` or only reads data, so testing never leaves extra rows behind. Since Part 6, `install.sql` loads sample data, so the tests that insert rows (t01, t02, t04, t05) first delete every row and let the final `ROLLBACK` bring the sample data back.
 
 ## Part 0: Tools and repository
 
@@ -82,7 +93,7 @@ Commit: `Add child tables with composite and virtual columns`
 
 ## Part 3: Indexes
 
-Files: `sql/03_indexes.sql` (the seven indexes in Section 4)
+Files: `sql/03_indexes.sql` (the seven indexes in Section 4), `tests/t03_indexes.sql`
 
 You learn: which indexes Oracle creates for you (primary key and UNIQUE) and which it leaves to you (foreign keys); reading `user_indexes` and `user_ind_columns`; a first look at `EXPLAIN PLAN`.
 
@@ -106,26 +117,27 @@ Done when: a new membership gets end_date = start_date plus the plan length; ren
 
 Commit: `Add row-level triggers for fees, membership end dates and closed courts`
 
-## Part 5: Compound triggers (rules 1 and 5)
+## Part 5: Function and procedure
 
-This is the hardest part, so give it the most time.
+Files: `sql/05_function_procedure.sql`, `tests/t05_function_procedure.sql`
 
-Files: `sql/05_triggers_compound.sql`, `tests/t05_compound_triggers.sql`
+- `booking_balance(booking_id)` (function): court fee plus rental fees minus Paid payments. Pending and Refunded payments don't count. Returns NULL for a booking that doesn't exist.
+- `cancel_booking(booking_id)` (procedure): sets the booking to Cancelled, marks its payments Refunded and prints how many were refunded. It raises ORA-20007 if the booking is already cancelled, ORA-20008 if it is completed, and ORA-20009 if it doesn't exist.
 
 You learn:
-- The mutating-table error, ORA-04091. Write rule 1 as a plain row trigger first, watch it fail on an UPDATE, then rewrite it as a compound trigger.
-- Compound trigger sections: note the affected rows in the row-level section and check them in AFTER STATEMENT
-- The overlap test: two bookings overlap when each starts before the other ends
-- Locking the court row with `SELECT ... FOR UPDATE` so two sessions can't book the same slot at once
-- For rule 5, why adding up every overlapping rental can reject a valid booking. Usage peaks at the start of some booking, so check the total at each start time that falls inside the booking.
+- The difference between a function (returns a value, usable inside a SELECT) and a procedure (does something, called on its own with `EXEC` or from a PL/SQL block)
+- Parameters, `%TYPE`, and `DBMS_OUTPUT` with `SET SERVEROUTPUT ON`
+- Raising your own errors for bad input instead of failing silently
 
-Done when: 18:00 to 19:00 and then 19:00 to 20:00 on the same court both succeed; 18:30 to 19:30 fails; cancelling the first booking frees its slot; reinstating a cancelled booking that now clashes fails; with 4 rackets owned, renting 3 and 2 on overlapping bookings fails, while the same rentals on back-to-back bookings succeed. Optional: open two sessions (VS Code and the FreeSQL worksheet count as two) and book the same slot in both to watch the lock make the second one wait.
+Done when: a booking with fee 80, rentals 10, a Paid 50 and a Pending 20 has a balance of 40, and 20 once the Pending payment is Paid; cancelling it sets it to Cancelled with both payments Refunded and a balance of 0; cancelling it again fails with ORA-20007; cancelling booking 999999 fails with ORA-20009.
 
-Commit: `Add compound triggers for double booking and equipment stock`
+Commit: `Add booking_balance function and cancel_booking procedure`
+
+Not built: the original Part 5, compound triggers for rule 1 (no double booking) and rule 5 (equipment stock). Both need a trigger that reads the table it is changing, which a row-level trigger can't do (ORA-04091, table is mutating). They are future work.
 
 ## Part 6: Sample data
 
-Files: `sql/06_sample_data.sql`
+Files: `sql/06_sample_data.sql`, `tests/t06_sample_data.sql`
 
 You learn:
 - Inserting into identity tables: you never type an ID, you look it up by name with a subquery
@@ -133,7 +145,7 @@ You learn:
 - Loading in dependency order and letting the triggers fill in court_fee, fee_charged and end_date
 - Designing data so every report has a pattern to show: bookings spread over several months, weekdays and hours, some cancellations, unpaid and part-paid bookings, a refund, members and non-members
 
-Rough size: 20 customers, 3 plans, 10 memberships, 5 sports, 6 courts, 8 equipment items, 80 to 100 bookings, with rentals and payments to match.
+Size as built: 3 plans, 12 customers, 7 memberships, 5 sports, 6 courts, 7 equipment items, 12 court–sport pairs, 40 bookings, 26 rentals and 31 payments.
 
 Done when: the whole file loads with no errors, row counts per table look right, and three bookings you check by hand have the court_fee the formula gives.
 
@@ -141,41 +153,19 @@ Commit: `Add sample data`
 
 ## Part 7: Report views
 
-Files: `sql/07_views.sql` and `queries/court_availability.sql`
+Files: `sql/07_views.sql`, `tests/t07_views.sql`
 
-Views: vw_sport_popularity, vw_peak_hours, vw_top_customers, vw_monthly_revenue, vw_equipment_demand, vw_booking_balance. The free-courts question takes a date, time and sport as inputs, so it is a query with bind variables instead of a view.
+Views: vw_sport_popularity, vw_peak_hours, vw_top_customers, vw_monthly_revenue, vw_equipment_demand, vw_booking_balance. Cancelled bookings are left out of the activity reports.
+
+Not built: the court availability query (which courts are free for a given date, time and sport). It is future work.
 
 You learn:
 - GROUP BY, HAVING, ranking, and TO_CHAR for weekday and hour
 - Outer joins, so a booking with no payments still appears in the balance view
 - The double-counting trap: joining a booking to its rentals and its payments in one step multiplies the sums. Total each one in its own subquery, then join. Interviewers ask about this.
-- NOT EXISTS with the overlap test, for availability
-
 Done when: you work out one booking's balance by hand (court fee plus rentals minus Paid payments) and vw_booking_balance agrees, and Pending and Refunded payments are left out of vw_monthly_revenue.
 
-Commit: `Add management report views and court availability query`
-
-## Part 8: Break-it tests
-
-Files: `tests/test_business_rules.sql`, `docs/test_results.md`
-
-Step 5 of the report's plan: try to break every rule and record what Oracle says. Double-book a court, rent more rackets than the centre owns, book a court under maintenance and enter an invalid status, then add one attempt against each CHECK, UNIQUE, foreign key and trigger.
-
-You learn: negative testing, `SPOOL` to save output to a file, `SET ECHO ON` so the log shows each statement next to its error.
-
-Done when: every attempt fails with the error you expected, every valid control case succeeds, and `docs/test_results.md` lists the rule, the attempt, the expected result and the actual Oracle error.
-
-Commit: `Add business rule tests and recorded results`
-
-## Part 9: One-step rebuild and finish
-
-Files: final `install.sql` (with `WHENEVER SQLERROR EXIT` and a spooled log) and the finished README (what the system does, the ER diagram, how to run it, design decisions, what the tests prove).
-
-You learn: why a rebuild script should stop at the first error, and how to tag a release in git.
-
-Done when: you run `install.sql` twice in a row and both runs finish cleanly, with the test suite passing after each.
-
-Commit: `Finish one-step install and README`, then `git tag v1.0` and `git push --tags`.
+Commit: `Add management report views`
 
 ## Before the repo goes public
 
